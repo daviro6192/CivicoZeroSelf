@@ -1,0 +1,529 @@
+model Transaction {
+  id          String            @id @default(uuid()) @db.Uuid
+  date        DateTime          @db.Date
+  description String
+  amount      Decimal           @db.Decimal(12, 2)
+  type        TransactionType
+  category    String
+  source      TransactionSource
+  netAmount   Decimal?          @map("net_amount") @db.Decimal(12, 2)
+  vatRate     Decimal?          @map("vat_rate") @db.Decimal(5, 2)
+  vatAmount   Decimal?          @map("vat_amount") @db.Decimal(12, 2)
+
+  paymentDueDate DateTime? @map("payment_due_date") @db.Date
+  paidAt         DateTime? @map("paid_at")
+
+  buildingId    String       @map("building_id") @db.Uuid
+  building      Building     @relation(fields: [buildingId], references: [id])
+  supplierId    String?      @map("supplier_id") @db.Uuid
+  supplier      Supplier?    @relation("supplierTransactions", fields: [supplierId], references: [id])
+  condominoId   String?      @map("condomino_id") @db.Uuid
+  condomino     Condomino?   @relation("condominoTransactions", fields: [condominoId], references: [id])
+  maintenanceId String?      @map("maintenance_id") @db.Uuid
+  maintenance   Maintenance? @relation(fields: [maintenanceId], references: [id])
+  rateId        String?      @map("rate_id") @db.Uuid
+  rate          Rate?        @relation(fields: [rateId], references: [id])
+
+  creditNote  CreditNote? @relation("creditNoteTransaction")
+  paidInvoice Invoice?    @relation("invoicePayment")
+
+  fiscalYear Int? @map("fiscal_year")
+
+  isActive Boolean @default(true) @map("is_active")
+
+  attachments TransactionAttachment[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([buildingId])
+  @@index([date])
+  @@index([type])
+  @@index([isActive])
+  @@index([paymentDueDate, paidAt])
+  @@index([fiscalYear])
+  @@map("transactions")
+}
+
+model Invoice {
+  id            String        @id @default(uuid()) @db.Uuid
+  number        String
+  issueDate     DateTime      @map("issue_date") @db.Date
+  dueDate       DateTime?     @map("due_date") @db.Date
+  amount        Decimal       @db.Decimal(12, 2)
+  description   String?
+  status        InvoiceStatus @default(unpaid)
+  paymentMethod String?       @map("payment_method")
+  paymentNote   String?       @map("payment_note")
+  paidAt        DateTime?     @map("paid_at") @db.Date
+
+  state          InvoiceState @default(acquired)
+  imponibile     Decimal?     @db.Decimal(12, 2)
+  iva            Decimal?     @db.Decimal(12, 2)
+  aliquotaIva    Decimal?     @map("aliquota_iva") @db.Decimal(5, 2)
+  ritenutaAmount Decimal?     @map("ritenuta_amount") @db.Decimal(12, 2)
+  ritenutaType   Int?         @map("ritenuta_type")
+  fiscalYear     Int?         @map("fiscal_year")
+  supplierPiva   String?      @map("supplier_piva")
+  supplierCf     String?      @map("supplier_cf")
+  supplierName   String?      @map("supplier_name")
+
+  buildingId String    @map("building_id") @db.Uuid
+  building   Building  @relation(fields: [buildingId], references: [id])
+  supplierId String?   @map("supplier_id") @db.Uuid
+  supplier   Supplier? @relation(fields: [supplierId], references: [id])
+
+  maintenanceId String?      @map("maintenance_id") @db.Uuid
+  maintenance   Maintenance? @relation(fields: [maintenanceId], references: [id])
+
+  paidTransactionId String?      @unique @map("paid_transaction_id") @db.Uuid
+  paidTransaction   Transaction? @relation("invoicePayment", fields: [paidTransactionId], references: [id])
+
+  sourceDocumentId String?   @unique @map("source_document_id") @db.Uuid
+  sourceDocument   Document? @relation("invoiceSourceDocument", fields: [sourceDocumentId], references: [id], onDelete: SetNull)
+
+  xmlDocumentId String?   @map("xml_document_id") @db.Uuid
+  xmlDocument   Document? @relation("invoiceXmlDocument", fields: [xmlDocumentId], references: [id], onDelete: SetNull)
+
+  attachments     InvoiceAttachment[]
+  movementMatches BankMovementMatch[]
+  withholdingDebt WithholdingDebt?
+
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([buildingId])
+  @@index([supplierId])
+  @@index([status])
+  @@index([state])
+  @@index([dueDate])
+  @@index([supplierId, number, fiscalYear])
+  @@index([xmlDocumentId])
+  @@map("invoices")
+}
+
+model InvoiceAttachment {
+  id         String   @id @default(uuid()) @db.Uuid
+  invoiceId  String   @map("invoice_id") @db.Uuid
+  invoice    Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  documentId String   @map("document_id") @db.Uuid
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  addedById  String   @map("added_by_id") @db.Uuid
+  addedBy    User     @relation("invoiceAttachmentAdder", fields: [addedById], references: [id])
+  addedAt    DateTime @default(now()) @map("added_at")
+
+  @@unique([invoiceId, documentId])
+  @@index([invoiceId])
+  @@map("invoice_attachments")
+}
+
+model TransactionAttachment {
+  id            String      @id @default(uuid()) @db.Uuid
+  transactionId String      @map("transaction_id") @db.Uuid
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  documentId    String      @map("document_id") @db.Uuid
+  document      Document    @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  addedById     String      @map("added_by_id") @db.Uuid
+  addedBy       User        @relation("transactionAttachmentAdder", fields: [addedById], references: [id])
+  addedAt       DateTime    @default(now()) @map("added_at")
+
+  @@unique([transactionId, documentId])
+  @@index([transactionId])
+  @@map("transaction_attachments")
+}
+
+model Rate {
+  id                 String     @id @default(uuid()) @db.Uuid
+  unitId             String     @map("unit_id") @db.Uuid
+  unit               Unit       @relation(fields: [unitId], references: [id])
+  buildingId         String     @map("building_id") @db.Uuid
+  building           Building   @relation(fields: [buildingId], references: [id])
+  year               Int
+  quarter            Quarter
+  amount             Decimal    @db.Decimal(12, 2)
+  paidAmount         Decimal    @default(0) @map("paid_amount") @db.Decimal(12, 2)
+  lateInterestAmount Decimal    @default(0) @map("late_interest_amount") @db.Decimal(12, 2)
+  dueDate            DateTime   @map("due_date") @db.Date
+  status             RateStatus @default(unpaid)
+  paidDate           DateTime?  @map("paid_date") @db.Date
+
+  transactions    Transaction[]
+  creditNotes     CreditNote[]
+  movementMatches BankMovementMatch[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([unitId, year, quarter])
+  @@index([buildingId])
+  @@index([unitId])
+  @@index([status])
+  @@index([dueDate])
+  @@map("rates")
+}
+
+model BalanceSheet {
+  id                   String           @id @default(uuid()) @db.Uuid
+  buildingId           String           @map("building_id") @db.Uuid
+  building             Building         @relation(fields: [buildingId], references: [id])
+  year                 Int
+  type                 BalanceSheetType
+  total                Decimal          @db.Decimal(12, 2)
+  uploadedBy           String           @map("uploaded_by") @db.Uuid
+  aiSummary            String?          @map("ai_summary")
+  aiSummaryGeneratedAt DateTime?        @map("ai_summary_generated_at")
+  lockedAt             DateTime?        @map("locked_at")
+  lockedById           String?          @map("locked_by_id") @db.Uuid
+  lockedReason         String?          @map("locked_reason")
+
+  sourceDocumentId String?   @unique @map("source_document_id") @db.Uuid
+  sourceDocument   Document? @relation("balanceSheetSourceDocument", fields: [sourceDocumentId], references: [id], onDelete: SetNull)
+
+  lines BalanceSheetLine[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([buildingId, year, type])
+  @@map("balance_sheets")
+}
+
+model BalanceSheetLine {
+  id             String       @id @default(uuid()) @db.Uuid
+  balanceSheetId String       @map("balance_sheet_id") @db.Uuid
+  balanceSheet   BalanceSheet @relation(fields: [balanceSheetId], references: [id], onDelete: Cascade)
+  category       String
+  amount         Decimal      @db.Decimal(12, 2)
+  notes          String?
+  supplierId     String?      @map("supplier_id") @db.Uuid
+  supplier       Supplier?    @relation("supplierBalanceLines", fields: [supplierId], references: [id])
+
+  @@index([supplierId])
+  @@map("balance_sheet_lines")
+}
+
+model CreditNote {
+  id            String         @id @default(uuid()) @db.Uuid
+  amount        Decimal        @db.Decimal(12, 2)
+  description   String
+  type          CreditNoteType
+  unitId        String?        @map("unit_id") @db.Uuid
+  unit          Unit?          @relation(fields: [unitId], references: [id])
+  buildingId    String         @map("building_id") @db.Uuid
+  building      Building       @relation(fields: [buildingId], references: [id])
+  rateId        String?        @map("rate_id") @db.Uuid
+  rate          Rate?          @relation(fields: [rateId], references: [id])
+  transactionId String?        @unique @map("transaction_id") @db.Uuid
+  transaction   Transaction?   @relation("creditNoteTransaction", fields: [transactionId], references: [id])
+  voidedAt      DateTime?      @map("voided_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([unitId])
+  @@index([buildingId])
+  @@index([voidedAt])
+  @@map("credit_notes")
+}
+
+model AnnualReport {
+  id               String             @id @default(uuid()) @db.Uuid
+  buildingId       String             @map("building_id") @db.Uuid
+  building         Building           @relation(fields: [buildingId], references: [id])
+  year             Int
+  status           AnnualReportStatus @default(draft)
+  totalIncome      Decimal            @map("total_income") @db.Decimal(12, 2)
+  totalExpenses    Decimal            @map("total_expenses") @db.Decimal(12, 2)
+  balance          Decimal            @db.Decimal(12, 2)
+  explanatoryNotes String?            @map("explanatory_notes")
+  aiSummary        String?            @map("ai_summary")
+  assemblyId       String?            @map("assembly_id") @db.Uuid
+
+  expenseCategories AnnualReportExpenseCategory[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([buildingId, year])
+  @@map("annual_reports")
+}
+
+model AnnualReportExpenseCategory {
+  id             String       @id @default(uuid()) @db.Uuid
+  annualReportId String       @map("annual_report_id") @db.Uuid
+  annualReport   AnnualReport @relation(fields: [annualReportId], references: [id], onDelete: Cascade)
+  category       String
+  amount         Decimal      @db.Decimal(12, 2)
+
+  @@map("annual_report_expense_categories")
+}
+
+model Account {
+  id              String      @id @default(uuid()) @db.Uuid
+  code            String
+  name            String
+  type            AccountType
+  parentId        String?     @map("parent_id") @db.Uuid
+  parent          Account?    @relation("accountChildren", fields: [parentId], references: [id])
+  children        Account[]   @relation("accountChildren")
+  buildingId      String      @map("building_id") @db.Uuid
+  building        Building    @relation(fields: [buildingId], references: [id])
+  notaIntegrativa Json?       @map("nota_integrativa")
+  isActive        Boolean     @default(true) @map("is_active")
+
+  journalLines JournalLine[]
+  budgetLines  BudgetLine[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([buildingId, code])
+  @@index([buildingId])
+  @@index([parentId])
+  @@map("accounts")
+}
+
+model JournalEntry {
+  id          String            @id @default(uuid()) @db.Uuid
+  date        DateTime          @db.Date
+  description String
+  buildingId  String            @map("building_id") @db.Uuid
+  building    Building          @relation(fields: [buildingId], references: [id])
+  fiscalYear  Int               @map("fiscal_year")
+  sourceType  JournalSourceType @map("source_type")
+  sourceId    String?           @map("source_id") @db.Uuid
+  lockedAt    DateTime?         @map("locked_at")
+
+  reversalOfId String?       @unique @map("reversal_of_id") @db.Uuid
+  reversalOf   JournalEntry? @relation("journalReversal", fields: [reversalOfId], references: [id])
+  reversedBy   JournalEntry? @relation("journalReversal")
+
+  lines JournalLine[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([buildingId])
+  @@index([date])
+  @@index([fiscalYear])
+  @@index([sourceType, sourceId])
+  @@map("journal_entries")
+}
+
+model BankMovement {
+  id          String          @id @default(uuid()) @db.Uuid
+  date        DateTime        @db.Date
+  amount      Decimal         @db.Decimal(12, 2)
+  sign        TransactionType
+  description String
+  counterpart String?
+  iban        String?
+  reconciled  Boolean         @default(false)
+  importBatch String          @map("import_batch") @db.Uuid
+  fileName    String?         @map("file_name")
+  fingerprint String
+
+  studioId   String    @map("studio_id") @db.Uuid
+  studio     Studio    @relation(fields: [studioId], references: [id])
+  buildingId String?   @map("building_id") @db.Uuid
+  building   Building? @relation(fields: [buildingId], references: [id])
+
+  matches BankMovementMatch[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([studioId, fingerprint])
+  @@index([buildingId, reconciled])
+  @@index([studioId, buildingId])
+  @@index([importBatch])
+  @@map("bank_movements")
+}
+
+model BankMovementMatch {
+  id          String       @id @default(uuid()) @db.Uuid
+  movementId  String       @map("movement_id") @db.Uuid
+  movement    BankMovement @relation(fields: [movementId], references: [id], onDelete: Cascade)
+  invoiceId   String?      @map("invoice_id") @db.Uuid
+  invoice     Invoice?     @relation(fields: [invoiceId], references: [id])
+  rateId      String?      @map("rate_id") @db.Uuid
+  rate        Rate?        @relation(fields: [rateId], references: [id])
+  accountCode String?      @map("account_code")
+  amount      Decimal      @db.Decimal(12, 2)
+  createdAt   DateTime     @default(now()) @map("created_at")
+
+  @@index([movementId])
+  @@index([invoiceId])
+  @@index([rateId])
+  @@map("bank_movement_matches")
+}
+
+model Budget {
+  id         String   @id @default(uuid()) @db.Uuid
+  buildingId String   @map("building_id") @db.Uuid
+  building   Building @relation(fields: [buildingId], references: [id])
+  fiscalYear Int      @map("fiscal_year")
+  notes      String?
+
+  lines BudgetLine[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([buildingId, fiscalYear])
+  @@index([buildingId])
+  @@map("budgets")
+}
+
+model BudgetLine {
+  id        String  @id @default(uuid()) @db.Uuid
+  budgetId  String  @map("budget_id") @db.Uuid
+  budget    Budget  @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  accountId String  @map("account_id") @db.Uuid
+  account   Account @relation(fields: [accountId], references: [id])
+  amount    Decimal @db.Decimal(12, 2)
+
+  @@unique([budgetId, accountId])
+  @@index([budgetId])
+  @@map("budget_lines")
+}
+
+model WithholdingDebt {
+  id           String    @id @default(uuid()) @db.Uuid
+  buildingId   String    @map("building_id") @db.Uuid
+  building     Building  @relation(fields: [buildingId], references: [id])
+  invoiceId    String    @unique @map("invoice_id") @db.Uuid
+  invoice      Invoice   @relation(fields: [invoiceId], references: [id])
+  supplierId   String?   @map("supplier_id") @db.Uuid
+  supplier     Supplier? @relation(fields: [supplierId], references: [id])
+  amount       Decimal   @db.Decimal(12, 2)
+  ritenutaType Int       @map("ritenuta_type")
+  paymentDate  DateTime  @map("payment_date") @db.Date
+  fiscalYear   Int       @map("fiscal_year")
+
+  f24Id String?   @map("f24_id") @db.Uuid
+  f24   F24Model? @relation(fields: [f24Id], references: [id])
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([buildingId, paymentDate])
+  @@index([buildingId, fiscalYear])
+  @@index([f24Id])
+  @@map("withholding_debts")
+}
+
+model F24Model {
+  id          String    @id @default(uuid()) @db.Uuid
+  buildingId  String    @map("building_id") @db.Uuid
+  building    Building  @relation(fields: [buildingId], references: [id])
+  dueDate     DateTime  @map("due_date") @db.Date
+  state       F24State  @default(to_download)
+  totalAmount Decimal   @map("total_amount") @db.Decimal(12, 2)
+  paidAt      DateTime? @map("paid_at") @db.Date
+  tracciato   String?
+
+  pdfDocumentId String?   @map("pdf_document_id") @db.Uuid
+  pdfDocument   Document? @relation("f24PdfDocument", fields: [pdfDocumentId], references: [id], onDelete: SetNull)
+
+  lines            F24Line[]
+  withholdingDebts WithholdingDebt[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([buildingId, dueDate])
+  @@index([state, dueDate])
+  @@map("f24_models")
+}
+
+model F24Line {
+  id             String   @id @default(uuid()) @db.Uuid
+  f24Id          String   @map("f24_id") @db.Uuid
+  f24            F24Model @relation(fields: [f24Id], references: [id], onDelete: Cascade)
+  codiceTributo  String   @map("codice_tributo")
+  referenceMonth Int      @map("reference_month")
+  referenceYear  Int      @map("reference_year")
+  amount         Decimal  @db.Decimal(12, 2)
+
+  @@index([f24Id])
+  @@map("f24_lines")
+}
+
+model CommonProperty {
+  id          String   @id @default(uuid()) @db.Uuid
+  buildingId  String   @map("building_id") @db.Uuid
+  building    Building @relation(fields: [buildingId], references: [id])
+  description String
+  categoria   String
+  rendita     Decimal  @db.Decimal(10, 2)
+  possessoPct Decimal  @map("possesso_pct") @db.Decimal(5, 2)
+  aliquota    Decimal  @db.Decimal(5, 2)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([buildingId])
+  @@map("common_properties")
+}
+
+model BuildingWork {
+  id          String   @id @default(uuid()) @db.Uuid
+  buildingId  String   @map("building_id") @db.Uuid
+  building    Building @relation(fields: [buildingId], references: [id])
+  description String
+  aliquota    Int
+  fiscalYear  Int      @map("fiscal_year")
+  amountPaid  Decimal  @map("amount_paid") @db.Decimal(12, 2)
+
+  payments BuildingWorkPayment[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([buildingId, fiscalYear])
+  @@map("building_works")
+}
+
+model BuildingWorkPayment {
+  id       String       @id @default(uuid()) @db.Uuid
+  workId   String       @map("work_id") @db.Uuid
+  work     BuildingWork @relation(fields: [workId], references: [id], onDelete: Cascade)
+  unitId   String       @map("unit_id") @db.Uuid
+  unit     Unit         @relation(fields: [unitId], references: [id])
+  amount   Decimal      @db.Decimal(12, 2)
+  paidDate DateTime     @map("paid_date") @db.Date
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([workId])
+  @@index([unitId])
+  @@map("building_work_payments")
+}
+
+model CuCertification {
+  id                String   @id @default(uuid()) @db.Uuid
+  buildingId        String   @map("building_id") @db.Uuid
+  building          Building @relation(fields: [buildingId], references: [id])
+  supplierId        String   @map("supplier_id") @db.Uuid
+  supplier          Supplier @relation(fields: [supplierId], references: [id])
+  year              Int
+  grossAmount       Decimal  @map("gross_amount") @db.Decimal(12, 2)
+  withholdingAmount Decimal  @map("withholding_amount") @db.Decimal(12, 2)
+  sentAt            DateTime? @map("sent_at")
+  sentTo            String?   @map("sent_to")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([buildingId, supplierId, year])
+  @@index([buildingId, year])
+  @@map("cu_certifications")
+}
+
+model JournalLine {
+  id             String       @id @default(uuid()) @db.Uuid
+  journalEntryId String       @map("journal_entry_id") @db.Uuid
+  journalEntry   JournalEntry @relation(fields: [journalEntryId], references: [id], onDelete: Cascade)
+  accountId      String       @map("account_id") @db.Uuid
+  account        Account      @relation(fields: [accountId], references: [id])
+  debit          Decimal      @default(0) @db.Decimal(12, 2)
+  credit         Decimal      @default(0) @db.Decimal(12, 2)
+
+  @@index([journalEntryId])
+  @@index([accountId])
+  @@map("journal_lines")
+}

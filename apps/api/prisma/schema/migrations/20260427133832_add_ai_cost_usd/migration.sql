@@ -1,0 +1,5 @@
+-- AlterTable
+ALTER TABLE "ai_jobs" ADD COLUMN     "cost_usd" DOUBLE PRECISION NOT NULL DEFAULT 0;
+
+-- AlterTable
+ALTER TABLE "ai_usages" ADD COLUMN     "cost_usd" DOUBLE PRECISION NOT NULL DEFAULT 0;

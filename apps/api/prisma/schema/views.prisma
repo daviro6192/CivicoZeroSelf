@@ -1,0 +1,20 @@
+// Agenda is a PostgreSQL view that aggregates upcoming items from multiple tables.
+// The view SQL is created in a migration (see migrations/).
+// Prisma reads it as a "view" so no writes are attempted.
+
+view AgendaItem {
+  id           String             @unique
+  title        String
+  type         AgendaItemType
+  priority     AgendaItemPriority
+  dueDate      DateTime           @map("due_date") @db.Date
+  status       AgendaItemStatus
+  module       String
+  linkedId     String?            @map("linked_id") @db.Uuid
+  buildingId   String?            @map("building_id") @db.Uuid
+  buildingName String?            @map("building_name")
+  studioId     String?            @map("studio_id") @db.Uuid
+  condominoId  String?            @map("condomino_id") @db.Uuid
+
+  @@map("agenda_items_view")
+}

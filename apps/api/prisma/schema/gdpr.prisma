@@ -1,0 +1,75 @@
+model ConsentRecord {
+  id            String      @id @default(uuid()) @db.Uuid
+  consentType   ConsentType @map("consent_type")
+  granted       Boolean
+  policyVersion String      @map("policy_version")
+  ipAddress     String      @map("ip_address")
+  userAgent     String      @map("user_agent")
+
+  userId String @map("user_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("consent_records")
+}
+
+model DataExportRequest {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  completedAt DateTime? @map("completed_at")
+  downloadUrl String?   @map("download_url")
+  expiresAt   DateTime? @map("expires_at")
+  downloaded  Boolean   @default(false)
+
+  requestedAt DateTime @default(now()) @map("requested_at")
+
+  @@index([userId])
+  @@map("data_export_requests")
+}
+
+model DeletionRequest {
+  id                String    @id @default(uuid()) @db.Uuid
+  userId            String    @map("user_id") @db.Uuid
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  confirmedAt       DateTime? @map("confirmed_at")
+  graceEndsAt       DateTime? @map("grace_ends_at")
+  completedAt       DateTime? @map("completed_at")
+  retainedDataTypes String[]  @map("retained_data_types")
+
+  requestedAt DateTime @default(now()) @map("requested_at")
+
+  @@index([userId])
+  @@map("deletion_requests")
+}
+
+model DataAccessLog {
+  id       String           @id @default(uuid()) @db.Uuid
+  userId   String           @map("user_id") @db.Uuid
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  action   DataAccessAction
+  resource String
+  details  Json?
+  ip       String?
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("data_access_logs")
+}
+
+model LegalDocument {
+  id          String            @id @default(uuid()) @db.Uuid
+  type        LegalDocumentType
+  version     String
+  content     String
+  publishedAt DateTime          @map("published_at")
+
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([type, version])
+  @@map("legal_documents")
+}

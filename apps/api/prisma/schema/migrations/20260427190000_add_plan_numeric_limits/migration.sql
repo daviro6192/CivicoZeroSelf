@@ -1,0 +1,9 @@
+-- AlterTable
+ALTER TABLE "plans"
+  ADD COLUMN "max_condomini" INTEGER NOT NULL DEFAULT 9999,
+  ADD COLUMN "max_units" INTEGER NOT NULL DEFAULT 9999,
+  ADD COLUMN "max_assemblies_per_year" INTEGER NOT NULL DEFAULT 9999,
+  ADD COLUMN "max_maintenances_per_month" INTEGER NOT NULL DEFAULT 9999,
+  ADD COLUMN "max_suppliers" INTEGER NOT NULL DEFAULT 9999,
+  ADD COLUMN "max_communications_per_month" INTEGER NOT NULL DEFAULT 9999,
+  ADD COLUMN "max_templates" INTEGER NOT NULL DEFAULT 9999;

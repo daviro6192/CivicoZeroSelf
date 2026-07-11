@@ -1,0 +1,4 @@
+packages:
+  - 'apps/*'
+  - '!apps/email-preview'
+  - 'packages/*'

@@ -1,0 +1,96 @@
+model User {
+  id                  String    @id @default(uuid()) @db.Uuid
+  firstName           String    @map("first_name")
+  lastName            String    @map("last_name")
+  email               String    @unique
+  passwordHash        String    @map("password_hash")
+  phone               String? // encrypted
+  codiceFiscale       String?   @map("codice_fiscale") // encrypted
+  role                Role
+  roles               Role[]    @default([])
+  isActive            Boolean   @default(true) @map("is_active")
+  totpEnabled         Boolean   @default(false) @map("totp_enabled")
+  totpSecret          String?   @map("totp_secret")
+  email2faEnabled     Boolean   @default(false) @map("email_2fa_enabled")
+  onboardingCompleted Boolean   @default(false) @map("onboarding_completed")
+  onboardingChecklist Json?     @map("onboarding_checklist")
+  activationToken     String?   @map("activation_token")
+  resetToken          String?   @map("reset_token")
+  resetTokenExpiresAt DateTime? @map("reset_token_expires_at")
+  emailVerifiedAt     DateTime? @map("email_verified_at")
+  emailVerifyToken    String?   @unique @map("email_verify_token")
+  emailVerifyExpires  DateTime? @map("email_verify_expires")
+  pendingEmail        String?   @map("pending_email")
+  pendingEmailToken   String?   @unique @map("pending_email_token")
+  pendingEmailExpires DateTime? @map("pending_email_expires")
+
+  studioId String? @map("studio_id") @db.Uuid
+  studio   Studio? @relation(fields: [studioId], references: [id])
+
+  sessions                      Session[]
+  passkeys                      Passkey[]
+  condomini                     Condomino[]
+  suppliers                     Supplier[]
+  supplierLinkRequests          SupplierLinkRequest[]
+  uploadedDocuments             Document[]                @relation("uploader")
+  assemblyAttachmentsAdded      AssemblyAttachment[]      @relation("assemblyAttachmentAdder")
+  maintenanceAttachmentsAdded   MaintenanceAttachment[]   @relation("maintenanceAttachmentAdder")
+  ticketMessageAttachmentsAdded TicketMessageAttachment[] @relation("ticketMessageAttachmentAdder")
+  transactionAttachmentsAdded   TransactionAttachment[]   @relation("transactionAttachmentAdder")
+  invoiceAttachmentsAdded       InvoiceAttachment[]       @relation("invoiceAttachmentAdder")
+  ticketMessages                TicketMessage[]
+  communicationMessages         CommunicationMessage[]
+  notifications                 Notification[]
+  consentRecords                ConsentRecord[]
+  adminActivityLogs             AdminActivityLog[]
+  aiQuotaOverrides              AiQuotaOverride[]
+  aiConfigsUpdated              AiConfig[]
+  dataExportRequests            DataExportRequest[]
+  deletionRequests              DeletionRequest[]
+  dataAccessLogs                DataAccessLog[]
+  assignedTickets               Ticket[]                  @relation("assignee")
+  entityViewStates              EntityViewState[]
+  supplierRatings               SupplierRating[]
+  processedAccessRequests       BuildingAccessRequest[]   @relation("accessRequestProcessor")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([email])
+  @@index([studioId])
+  @@map("users")
+}
+
+model Session {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ip         String
+  userAgent  String   @map("user_agent")
+  token      String   @unique
+  lastActive DateTime @default(now()) @map("last_active")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@index([token])
+  @@map("sessions")
+}
+
+model Passkey {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  credentialId String   @unique @map("credential_id")
+  publicKey    Bytes    @map("public_key")
+  counter      BigInt   @default(0)
+  deviceType   String   @map("device_type")
+  backedUp     Boolean  @default(false) @map("backed_up")
+  transports   String[]
+  name         String   @default("Passkey")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("passkeys")
+}

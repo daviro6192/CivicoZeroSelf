@@ -1,0 +1,14 @@
+model ContactRequest {
+  id        String  @id @default(uuid()) @db.Uuid
+  name      String
+  email     String
+  message   String
+  ip        String?
+  processed Boolean @default(false)
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([email])
+  @@index([createdAt])
+  @@map("contact_requests")
+}

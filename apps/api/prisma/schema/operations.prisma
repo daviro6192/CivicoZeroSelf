@@ -1,0 +1,382 @@
+model Ticket {
+  id          String         @id @default(uuid()) @db.Uuid
+  title       String
+  description String
+  category    TicketCategory
+  status      TicketStatus   @default(aperto)
+  priority    TicketPriority @default(media)
+
+  buildingId   String    @map("building_id") @db.Uuid
+  building     Building  @relation(fields: [buildingId], references: [id])
+  condominoId  String    @map("condomino_id") @db.Uuid
+  condomino    Condomino @relation(fields: [condominoId], references: [id])
+  assignedToId String?   @map("assigned_to_id") @db.Uuid
+  assignedTo   User?     @relation("assignee", fields: [assignedToId], references: [id])
+
+  assignedSupplierId String?   @map("assigned_supplier_id") @db.Uuid
+  assignedSupplier   Supplier? @relation("ticketAssignee", fields: [assignedSupplierId], references: [id])
+
+  messages TicketMessage[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([buildingId])
+  @@index([status])
+  @@map("tickets")
+}
+
+model TicketMessage {
+  id       String @id @default(uuid()) @db.Uuid
+  ticketId String @map("ticket_id") @db.Uuid
+  ticket   Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  senderId String @map("sender_id") @db.Uuid
+  sender   User   @relation(fields: [senderId], references: [id])
+  body     String
+
+  attachments TicketMessageAttachment[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([ticketId])
+  @@map("ticket_messages")
+}
+
+model TicketMessageAttachment {
+  id              String        @id @default(uuid()) @db.Uuid
+  ticketMessageId String        @map("ticket_message_id") @db.Uuid
+  ticketMessage   TicketMessage @relation(fields: [ticketMessageId], references: [id], onDelete: Cascade)
+  documentId      String        @map("document_id") @db.Uuid
+  document        Document      @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  addedById       String        @map("added_by_id") @db.Uuid
+  addedBy         User          @relation("ticketMessageAttachmentAdder", fields: [addedById], references: [id])
+  addedAt         DateTime      @default(now()) @map("added_at")
+
+  @@unique([ticketMessageId, documentId])
+  @@index([ticketMessageId])
+  @@map("ticket_message_attachments")
+}
+
+// MaintenanceStatusForLastNotified is a free-form string column carrying the
+// MaintenanceStatus enum value (e.g. 'programmata', 'in_corso', 'completato')
+// last broadcast to condomini. Idempotency: the notify pipeline skips the send
+// if the new status equals lastNotifiedStatus.
+model Maintenance {
+  id            String              @id @default(uuid()) @db.Uuid
+  title         String
+  kind          MaintenanceKind     @default(intervento)
+  category      MaintenanceCategory
+  status        MaintenanceStatus   @default(in_attesa)
+  priority      MaintenancePriority @default(media)
+  cost          Decimal?            @db.Decimal(12, 2)
+  description   String?
+  notes         String?
+  scheduledDate DateTime?           @map("scheduled_date")
+  startedAt     DateTime?           @map("started_at")
+  completedDate DateTime?           @map("completed_date") @db.Date
+
+  lastNotifiedStatus String? @map("last_notified_status")
+
+  buildingId String    @map("building_id") @db.Uuid
+  building   Building  @relation(fields: [buildingId], references: [id])
+  supplierId String?   @map("supplier_id") @db.Uuid
+  supplier   Supplier? @relation(fields: [supplierId], references: [id])
+
+  transactions Transaction[]
+  invoices     Invoice[]
+  attachments  MaintenanceAttachment[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([buildingId])
+  @@index([status])
+  @@index([kind])
+  @@map("maintenances")
+}
+
+model MaintenanceAttachment {
+  id            String                    @id @default(uuid()) @db.Uuid
+  maintenanceId String                    @map("maintenance_id") @db.Uuid
+  maintenance   Maintenance               @relation(fields: [maintenanceId], references: [id], onDelete: Cascade)
+  documentId    String                    @map("document_id") @db.Uuid
+  document      Document                  @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  type          MaintenanceAttachmentType @default(altro)
+  addedById     String                    @map("added_by_id") @db.Uuid
+  addedBy       User                      @relation("maintenanceAttachmentAdder", fields: [addedById], references: [id])
+  addedAt       DateTime                  @default(now()) @map("added_at")
+
+  @@unique([maintenanceId, documentId])
+  @@index([maintenanceId, type])
+  @@map("maintenance_attachments")
+}
+
+model Assembly {
+  id               String           @id @default(uuid()) @db.Uuid
+  title            String
+  type             AssemblyType
+  status           AssemblyStatus   @default(bozza)
+  date             DateTime         @db.Date
+  time             String
+  endTime          String?          @map("end_time")
+  location         String
+  firstCall        DateTime?        @map("first_call") @db.Timestamptz
+  secondCall       DateTime?        @map("second_call") @db.Timestamptz
+  convocation      ConvocationType?
+  convocationDate  DateTime?        @map("convocation_date") @db.Date
+  totalMillesimi   Decimal          @default(0) @map("total_millesimi") @db.Decimal(10, 4)
+  presentMillesimi Decimal          @default(0) @map("present_millesimi") @db.Decimal(10, 4)
+  quorumRequired   Decimal          @default(0) @map("quorum_required") @db.Decimal(10, 4)
+  quorumReached    Boolean          @default(false) @map("quorum_reached")
+  heldDate         DateTime?        @map("held_date") @db.Date
+  minutesSentAt    DateTime?        @map("minutes_sent_at") @db.Timestamptz
+  presidentId      String?          @map("president_id") @db.Uuid
+  secretaryId      String?          @map("secretary_id") @db.Uuid
+  annualReportId   String?          @map("annual_report_id") @db.Uuid
+
+  buildingId String   @map("building_id") @db.Uuid
+  building   Building @relation(fields: [buildingId], references: [id])
+
+  sourceDocumentId String?   @unique @map("source_document_id") @db.Uuid
+  sourceDocument   Document? @relation("assemblySourceDocument", fields: [sourceDocumentId], references: [id], onDelete: SetNull)
+
+  agendaItems  AssemblyAgendaItem[]
+  participants AssemblyParticipant[]
+  resolutions  AssemblyResolution[]
+  attachments  AssemblyAttachment[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([buildingId])
+  @@map("assemblies")
+}
+
+model AssemblyAttachment {
+  id         String                 @id @default(uuid()) @db.Uuid
+  assemblyId String                 @map("assembly_id") @db.Uuid
+  assembly   Assembly               @relation(fields: [assemblyId], references: [id], onDelete: Cascade)
+  documentId String                 @map("document_id") @db.Uuid
+  document   Document               @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  kind       AssemblyAttachmentKind @default(altro)
+  order      Int                    @default(0)
+  addedById  String                 @map("added_by_id") @db.Uuid
+  addedBy    User                   @relation("assemblyAttachmentAdder", fields: [addedById], references: [id])
+  addedAt    DateTime               @default(now()) @map("added_at")
+
+  @@unique([assemblyId, documentId])
+  @@index([assemblyId, kind])
+  @@map("assembly_attachments")
+}
+
+model AssemblyAgendaItem {
+  id          String   @id @default(uuid()) @db.Uuid
+  assemblyId  String   @map("assembly_id") @db.Uuid
+  assembly    Assembly @relation(fields: [assemblyId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  discussion  String?
+  order       Int
+  documentId  String?  @map("document_id") @db.Uuid
+
+  addedDuringSession Boolean @default(false) @map("added_during_session")
+
+  @@map("assembly_agenda_items")
+}
+
+model AssemblyParticipant {
+  id           String     @id @default(uuid()) @db.Uuid
+  assemblyId   String     @map("assembly_id") @db.Uuid
+  assembly     Assembly   @relation(fields: [assemblyId], references: [id], onDelete: Cascade)
+  condominoId  String     @map("condomino_id") @db.Uuid
+  condomino    Condomino  @relation(fields: [condominoId], references: [id])
+  millesimi    Decimal    @db.Decimal(8, 4)
+  present      Boolean    @default(false)
+  delegateToId String?    @map("delegate_to_id") @db.Uuid
+  rsvpStatus   RsvpStatus @default(no_response) @map("rsvp_status")
+
+  @@unique([assemblyId, condominoId])
+  @@map("assembly_participants")
+}
+
+model AssemblyResolution {
+  id           String   @id @default(uuid()) @db.Uuid
+  assemblyId   String   @map("assembly_id") @db.Uuid
+  assembly     Assembly @relation(fields: [assemblyId], references: [id], onDelete: Cascade)
+  title        String
+  description  String?
+  majorityType String   @map("majority_type")
+  approved     Boolean  @default(false)
+  votesFor     Decimal  @default(0) @map("votes_for") @db.Decimal(10, 4)
+  votesAgainst Decimal  @default(0) @map("votes_against") @db.Decimal(10, 4)
+
+  @@map("assembly_resolutions")
+}
+
+model Communication {
+  id            String              @id @default(uuid()) @db.Uuid
+  subject       String
+  body          String
+  status        CommunicationStatus @default(draft)
+  sentDate      DateTime?           @map("sent_date")
+  attachmentIds String[]            @map("attachment_ids")
+
+  buildingId String   @map("building_id") @db.Uuid
+  building   Building @relation(fields: [buildingId], references: [id])
+
+  recipients CommunicationRecipient[]
+  messages   CommunicationMessage[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([buildingId])
+  @@map("communications")
+}
+
+model CommunicationMessage {
+  id              String        @id @default(uuid()) @db.Uuid
+  communicationId String        @map("communication_id") @db.Uuid
+  communication   Communication @relation(fields: [communicationId], references: [id], onDelete: Cascade)
+  senderId        String        @map("sender_id") @db.Uuid
+  sender          User          @relation(fields: [senderId], references: [id])
+  body            String
+  attachmentIds   String[]      @default([]) @map("attachment_ids")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([communicationId])
+  @@map("communication_messages")
+}
+
+model CommunicationRecipient {
+  id              String          @id @default(uuid()) @db.Uuid
+  communicationId String          @map("communication_id") @db.Uuid
+  communication   Communication   @relation(fields: [communicationId], references: [id], onDelete: Cascade)
+  condominoId     String          @map("condomino_id") @db.Uuid
+  condomino       Condomino       @relation(fields: [condominoId], references: [id])
+  status          RecipientStatus @default(pending)
+
+  @@unique([communicationId, condominoId])
+  @@map("communication_recipients")
+}
+
+model Notification {
+  id    String           @id @default(uuid()) @db.Uuid
+  title String
+  body  String
+  type  NotificationType
+  read  Boolean          @default(false)
+  link  String?
+  date  DateTime         @default(now())
+
+  userId String @map("user_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@index([read])
+  @@map("notifications")
+}
+
+model NotificationPreference {
+  id               String           @id @default(uuid()) @db.Uuid
+  userId           String           @map("user_id") @db.Uuid
+  notificationType NotificationType @map("notification_type")
+  channelApp       Boolean          @default(true) @map("channel_app")
+  channelEmail     Boolean          @default(true) @map("channel_email")
+  channelSms       Boolean          @default(false) @map("channel_sms")
+
+  @@unique([userId, notificationType])
+  @@map("notification_preferences")
+}
+
+model Delinquency {
+  id                   String            @id @default(uuid()) @db.Uuid
+  totalOwed            Decimal           @map("total_owed") @db.Decimal(12, 2)
+  monthsOverdue        Int               @map("months_overdue")
+  status               DelinquencyStatus
+  lastPaymentDate      DateTime?         @map("last_payment_date") @db.Date
+  notificationsSent    Int               @default(0) @map("notifications_sent")
+  lastNotificationDate DateTime?         @map("last_notification_date")
+  unpaidRatesCount     Int               @default(0) @map("unpaid_rates_count")
+
+  condominoId String    @map("condomino_id") @db.Uuid
+  condomino   Condomino @relation(fields: [condominoId], references: [id])
+  buildingId  String    @map("building_id") @db.Uuid
+  building    Building  @relation(fields: [buildingId], references: [id])
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([condominoId, buildingId])
+  @@index([buildingId])
+  @@index([status])
+  @@map("delinquencies")
+}
+
+model Document {
+  id                   String           @id @default(uuid()) @db.Uuid
+  name                 String
+  category             DocumentCategory
+  type                 String
+  size                 Int
+  s3Key                String           @map("s3_key")
+  notes                String?
+  description          String?
+  aiSummary            String?          @map("ai_summary")
+  aiSummaryGeneratedAt DateTime?        @map("ai_summary_generated_at")
+  tags                 String[]
+  aiCategory           String?          @map("ai_category")
+  aiConfidence         Int?             @map("ai_confidence")
+
+  // RAS (security register): expiry date and recurring reminder config for security documents
+  expirationDate      DateTime? @map("expiration_date")
+  reminderAdvanceDays Int?      @map("reminder_advance_days")
+  recurrenceMonths    Int?      @map("recurrence_months")
+  lastReminderSentAt  DateTime? @map("last_reminder_sent_at")
+
+  // buildingId == null: studio-wide document, visible to all admin/staff of the studio.
+  buildingId   String?   @map("building_id") @db.Uuid
+  building     Building? @relation(fields: [buildingId], references: [id])
+  uploadedById String    @map("uploaded_by_id") @db.Uuid
+  uploadedBy   User      @relation("uploader", fields: [uploadedById], references: [id])
+
+  // condominoId == null: visible to all condomini of the building.
+  // condominoId != null: visible only to that specific condomino.
+  condominoId String?    @map("condomino_id") @db.Uuid
+  condomino   Condomino? @relation(fields: [condominoId], references: [id], onDelete: SetNull)
+
+  assemblyAttachments      AssemblyAttachment[]
+  maintenanceAttachments   MaintenanceAttachment[]
+  ticketMessageAttachments TicketMessageAttachment[]
+  transactionAttachments   TransactionAttachment[]
+  invoiceAttachments       InvoiceAttachment[]
+
+  invoiceSource      Invoice?      @relation("invoiceSourceDocument")
+  invoiceXmlSources  Invoice[]     @relation("invoiceXmlDocument")
+  balanceSheetSource BalanceSheet? @relation("balanceSheetSourceDocument")
+  assemblySource     Assembly?     @relation("assemblySourceDocument")
+  f24Pdfs            F24Model[]    @relation("f24PdfDocument")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([buildingId])
+  @@index([category])
+  @@index([buildingId, condominoId])
+  @@map("documents")
+}
+
+model EntityViewState {
+  userId       String   @map("user_id") @db.Uuid
+  entityType   String   @map("entity_type")
+  entityId     String   @map("entity_id") @db.Uuid
+  lastViewedAt DateTime @default(now()) @map("last_viewed_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, entityType, entityId])
+  @@index([entityType, entityId])
+  @@map("entity_view_states")
+}

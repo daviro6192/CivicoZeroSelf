@@ -1,0 +1,179 @@
+services:
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: civicozero
+      POSTGRES_PASSWORD: civicozero
+      POSTGRES_DB: civicozero
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U civicozero']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - '127.0.0.1:6379:6379'
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  garage:
+    image: dxflrs/garage:v1.0.1
+    ports:
+      - '127.0.0.1:3900:3900'
+      - '127.0.0.1:3902:3902'
+      - '127.0.0.1:3903:3903'
+    volumes:
+      - garagedata:/var/lib/garage/data
+      - garagemeta:/var/lib/garage/meta
+      - ./infra/garage/garage.toml:/etc/garage.toml:ro
+    environment:
+      GARAGE_ALLOW_WORLD_READABLE_SECRETS: 'true'
+    healthcheck:
+      test: ['CMD-SHELL', '/garage status > /dev/null 2>&1 || exit 0']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
+  garage-init:
+    image: alpine:3.19
+    depends_on:
+      garage:
+        condition: service_started
+    volumes:
+      - ./scripts/init-garage.sh:/init-garage.sh:ro
+      - garagecreds:/creds
+    environment:
+      GARAGE_ADMIN_URL: http://garage:3903
+      GARAGE_ADMIN_TOKEN: dev-admin-token-change-in-prod
+      GARAGE_KEY_NAME: civicozero
+    entrypoint: /bin/sh
+    command: -c "apk add --no-cache curl jq bash > /dev/null && bash /init-garage.sh"
+    restart: 'no'
+
+  sanity:
+    build:
+      context: ./apps/sanity
+      dockerfile: Dockerfile
+    ports:
+      - '127.0.0.1:3333:3333'
+    environment:
+      SANITY_STUDIO_PROJECT_ID: ${SANITY_PROJECT_ID:-rc8lag1q}
+      SANITY_STUDIO_DATASET: ${SANITY_DATASET:-production}
+    volumes:
+      - ./apps/sanity:/app
+      - /app/node_modules
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - '127.0.0.1:1025:1025'
+      - '127.0.0.1:8025:8025'
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: deps
+    working_dir: /app
+    command: sh -c "set -a && [ -f /garage-creds/garage.env ] && . /garage-creds/garage.env; set +a && pnpm --filter @civicozero/shared build && pnpm --filter @civicozero/api exec prisma generate --schema prisma/schema && pnpm --filter @civicozero/api dev"
+    ports:
+      - '127.0.0.1:3000:3000'
+    env_file: .env
+    volumes:
+      - ./apps/api:/app/apps/api
+      - ./packages/shared:/app/packages/shared
+      - ./package.json:/app/package.json
+      - ./pnpm-workspace.yaml:/app/pnpm-workspace.yaml
+      - ./tsconfig.base.json:/app/tsconfig.base.json
+      - /app/node_modules
+      - /app/apps/api/node_modules
+      - /app/packages/shared/node_modules
+      - garagecreds:/garage-creds:ro
+    environment:
+      DATABASE_URL: postgresql://civicozero:civicozero@db:5432/civicozero
+      REDIS_URL: redis://redis:6379
+      S3_ENDPOINT: http://garage:3900
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      NODE_ENV: development
+      APP_URL: http://localhost:3001
+      ALLOWED_ORIGINS: http://localhost:3001
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      garage-init:
+        condition: service_completed_successfully
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      target: deps
+    working_dir: /app
+    command: pnpm --filter @civicozero/web dev
+    ports:
+      - '127.0.0.1:3001:3001'
+    env_file: .env
+    volumes:
+      - ./apps/web:/app/apps/web
+      - ./packages/shared:/app/packages/shared
+      - ./package.json:/app/package.json
+      - ./pnpm-workspace.yaml:/app/pnpm-workspace.yaml
+      - ./tsconfig.base.json:/app/tsconfig.base.json
+      - /app/node_modules
+      - /app/apps/web/node_modules
+      - /app/packages/shared/node_modules
+    environment:
+      API_URL: http://api:3000
+      NEXT_PUBLIC_API_URL: http://localhost:3000/api/v1
+      NEXT_PUBLIC_MOCK_API: 'false'
+      NODE_ENV: development
+    depends_on:
+      - api
+
+  email-preview:
+    build:
+      context: ./apps/email-preview
+      dockerfile: Dockerfile
+    ports:
+      - '127.0.0.1:3002:3002'
+    volumes:
+      - ./apps/email-preview/emails:/workspace/apps/email-preview/emails
+      - ./apps/api/src/email/templates:/workspace/apps/api/src/email/templates:ro
+
+  prisma-studio:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: deps
+    working_dir: /app
+    command: pnpm --filter @civicozero/api prisma studio --port 5555 --browser none
+    ports:
+      - '127.0.0.1:5555:5555'
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://civicozero:civicozero@db:5432/civicozero
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  redisdata:
+  garagedata:
+  garagemeta:
+  garagecreds:

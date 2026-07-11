@@ -1,0 +1,53 @@
+{
+  "name": "civicozero",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm --filter @civicozero/shared build && concurrently \"pnpm --filter @civicozero/shared build:watch\" \"pnpm --filter @civicozero/api dev\" \"pnpm --filter @civicozero/web dev\"",
+    "dev:web": "pnpm --filter @civicozero/shared build && pnpm --filter @civicozero/web dev",
+    "dev:api": "pnpm --filter @civicozero/shared build && pnpm --filter @civicozero/api dev",
+    "build": "pnpm --filter @civicozero/shared build && pnpm --filter @civicozero/api build && pnpm --filter @civicozero/web build",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "test:e2e:up": "bash scripts/e2e-bootstrap.sh",
+    "test:e2e:down": "docker compose -f docker-compose.test.yml down -v",
+    "test:e2e:seed": "pnpm --filter @civicozero/api db:seed:e2e",
+    "test:e2e:migrate": "pnpm --filter @civicozero/api exec dotenv -e .env.test -e .env.test.local -- pnpm prisma migrate deploy",
+    "test:e2e:real": "pnpm test:e2e:up && pnpm --filter @civicozero/web e2e:real",
+    "test:e2e:msw": "pnpm --filter @civicozero/web e2e:msw",
+    "test:e2e": "pnpm test:e2e:up && pnpm --filter @civicozero/web e2e:all",
+    "test:e2e:ui": "pnpm --filter @civicozero/web e2e:ui",
+    "test:e2e:report": "pnpm --filter @civicozero/web e2e:report",
+    "db:migrate": "pnpm --filter @civicozero/api prisma migrate dev",
+    "db:seed": "pnpm --filter @civicozero/api prisma db seed",
+    "db:reset": "pnpm --filter @civicozero/api prisma migrate reset",
+    "db:generate": "pnpm --filter @civicozero/api prisma generate",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "dotenv-cli": "^11.0.0",
+    "eslint": "^10.1.0",
+    "eslint-config-prettier": "^10.1.8",
+    "husky": "^9.1.0",
+    "lint-staged": "^15.3.0",
+    "prettier": "^3.8.1",
+    "typescript-eslint": "^8.58.0"
+  },
+  "lint-staged": {
+    "*.{ts,tsx}": [
+      "prettier --write",
+      "eslint --fix"
+    ],
+    "*.{json,md,yml,yaml}": [
+      "prettier --write"
+    ]
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "packageManager": "pnpm@9.15.0",
+  "dependencies": {
+    "otplib": "^13.4.0"
+  }
+}

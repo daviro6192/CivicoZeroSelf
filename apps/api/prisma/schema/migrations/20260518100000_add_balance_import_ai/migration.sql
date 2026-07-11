@@ -1,0 +1,2 @@
+ALTER TYPE "AiOperationType" ADD VALUE IF NOT EXISTS 'balance_import';
+ALTER TABLE "plans" ADD COLUMN IF NOT EXISTS "ai_balance_import" INTEGER NOT NULL DEFAULT 0;

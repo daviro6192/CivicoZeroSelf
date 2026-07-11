@@ -1,0 +1,1 @@
+pnpm -r exec tsc --noEmit 2>/dev/null || { echo "error: type-check failed"; exit 1; }

@@ -1,0 +1,75 @@
+services:
+  postgres-test:
+    image: postgres:15-alpine
+    ports:
+      - '127.0.0.1:41000:5432'
+    environment:
+      POSTGRES_USER: civicozero
+      POSTGRES_PASSWORD: civicozero
+      POSTGRES_DB: civicozero_test
+    volumes:
+      - pgdata-test:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U civicozero']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis-test:
+    image: redis:7-alpine
+    ports:
+      - '127.0.0.1:41001:6379'
+    volumes:
+      - redisdata-test:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  mailpit-test:
+    image: axllent/mailpit:latest
+    ports:
+      - '127.0.0.1:41004:1025'
+      - '127.0.0.1:41005:8025'
+
+  garage-test:
+    image: dxflrs/garage:v1.0.1
+    ports:
+      - '127.0.0.1:41006:3900'
+      - '127.0.0.1:41007:3903'
+    volumes:
+      - garagedata-test:/var/lib/garage/data
+      - garagemeta-test:/var/lib/garage/meta
+      - ./infra/garage/garage.toml:/etc/garage.toml:ro
+    environment:
+      GARAGE_ALLOW_WORLD_READABLE_SECRETS: 'true'
+    healthcheck:
+      test: ['CMD-SHELL', '/garage status > /dev/null 2>&1 || exit 0']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
+  garage-init-test:
+    image: alpine:3.19
+    depends_on:
+      garage-test:
+        condition: service_started
+    volumes:
+      - ./scripts/init-garage.sh:/init-garage.sh:ro
+      - garagecreds-test:/creds
+    environment:
+      GARAGE_ADMIN_URL: http://garage-test:3903
+      GARAGE_ADMIN_TOKEN: dev-admin-token-change-in-prod
+      GARAGE_KEY_NAME: civicozero-test
+    entrypoint: /bin/sh
+    command: -c "apk add --no-cache curl jq bash > /dev/null && bash /init-garage.sh"
+    restart: 'no'
+
+volumes:
+  pgdata-test:
+  redisdata-test:
+  garagedata-test:
+  garagemeta-test:
+  garagecreds-test:

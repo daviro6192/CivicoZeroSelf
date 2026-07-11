@@ -1,0 +1,66 @@
+model AiUsage {
+  id            String          @id @default(uuid()) @db.Uuid
+  studioId      String          @map("studio_id") @db.Uuid
+  studio        Studio          @relation(fields: [studioId], references: [id])
+  month         String // YYYY-MM
+  operationType AiOperationType @map("operation_type")
+  used          Int             @default(0)
+  limit         Int
+  tokensUsed    Int             @default(0) @map("tokens_used")
+  costUsd       Float           @default(0) @map("cost_usd")
+
+  @@unique([studioId, month, operationType])
+  @@map("ai_usages")
+}
+
+model AiJob {
+  id             String          @id @default(uuid()) @db.Uuid
+  studioId       String          @map("studio_id") @db.Uuid
+  studio         Studio          @relation(fields: [studioId], references: [id])
+  operationType  AiOperationType @map("operation_type")
+  status         String          @default("queued")
+  progress       Int             @default(0)
+  step           String?
+  requestPayload Json?           @map("request_payload")
+  result         Json?
+  error          String?
+  modelUsed      String?         @map("model_used")
+  tokensUsed     Int             @default(0) @map("tokens_used")
+  costUsd        Float           @default(0) @map("cost_usd")
+  attempts       Int             @default(0)
+  completedAt    DateTime?       @map("completed_at")
+  createdAt      DateTime        @default(now()) @map("created_at")
+
+  @@index([studioId, status])
+  @@map("ai_jobs")
+}
+
+model AiConfig {
+  id            String          @id @default(uuid()) @db.Uuid
+  operationType AiOperationType @unique @map("operation_type")
+  systemPrompt  String          @map("system_prompt")
+  userPrompt    String          @map("user_prompt")
+  model         String
+  updatedById   String?         @map("updated_by_id") @db.Uuid
+  updatedBy     User?           @relation(fields: [updatedById], references: [id])
+  updatedAt     DateTime        @updatedAt @map("updated_at")
+  createdAt     DateTime        @default(now()) @map("created_at")
+
+  @@map("ai_configs")
+}
+
+model AiQuotaOverride {
+  id            String          @id @default(uuid()) @db.Uuid
+  studioId      String          @map("studio_id") @db.Uuid
+  studio        Studio          @relation(fields: [studioId], references: [id])
+  operationType AiOperationType @map("operation_type")
+  newQuota      Int             @map("new_quota")
+  reason        String?
+  effectiveFrom DateTime        @map("effective_from")
+  createdById   String          @map("created_by_id") @db.Uuid
+  createdBy     User            @relation(fields: [createdById], references: [id])
+  createdAt     DateTime        @default(now()) @map("created_at")
+
+  @@index([studioId, operationType])
+  @@map("ai_quota_overrides")
+}

@@ -1,0 +1,221 @@
+services:
+  db:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-civicozero}
+      POSTGRES_PASSWORD: ${DB_PASS}
+      POSTGRES_DB: ${DB_NAME:-civicozero}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 256
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - FOWNER
+      - SETUID
+      - SETGID
+      - DAC_OVERRIDE
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U civicozero']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redisdata:/data
+    read_only: true
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - SETUID
+      - SETGID
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  garage:
+    image: dxflrs/garage:v1.0.1
+    restart: unless-stopped
+    volumes:
+      - garagedata:/var/lib/garage/data
+      - garagemeta:/var/lib/garage/meta
+      - ./infra/garage/garage.toml:/etc/garage.toml:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ['CMD-SHELL', '/garage status > /dev/null 2>&1 || exit 0']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  garage-init:
+    image: alpine:3.19
+    depends_on:
+      garage:
+        condition: service_started
+    volumes:
+      - ./scripts/init-garage.sh:/init-garage.sh:ro
+      - garagecreds:/creds
+    environment:
+      GARAGE_ADMIN_URL: http://garage:3903
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?GARAGE_ADMIN_TOKEN must be set}
+      GARAGE_KEY_NAME: civicozero-prod
+    entrypoint: /bin/sh
+    command: -c "apk add --no-cache curl jq bash > /dev/null && bash /init-garage.sh"
+    restart: 'no'
+    tmpfs:
+      - /tmp
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  api:
+    image: ghcr.io/gabry-ts/civicozero-api:${DEPLOY_SHA:-latest}
+    restart: unless-stopped
+    env_file: .env
+    entrypoint: /bin/sh
+    command:
+      - -c
+      - 'set -a && [ -f /garage-creds/garage.env ] && . /garage-creds/garage.env; set +a && exec node dist/apps/api/src/main'
+    environment:
+      DATABASE_URL: postgresql://${DB_USER:-civicozero}:${DB_PASS}@db:5432/${DB_NAME:-civicozero}
+      REDIS_URL: redis://redis:6379
+      S3_ENDPOINT: http://garage:3900
+      NODE_ENV: production
+    volumes:
+      - garagecreds:/garage-creds:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 256
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      garage-init:
+        condition: service_completed_successfully
+
+  web:
+    image: ghcr.io/gabry-ts/civicozero-web:${DEPLOY_SHA:-latest}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      API_URL: http://api:3000
+      NODE_ENV: production
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    depends_on:
+      - api
+
+  sanity:
+    image: ghcr.io/gabry-ts/civicozero-sanity:${DEPLOY_SHA:-latest}
+    restart: unless-stopped
+    environment:
+      SANITY_STUDIO_PROJECT_ID: ${SANITY_PROJECT_ID}
+      SANITY_STUDIO_DATASET: ${SANITY_DATASET:-production}
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    environment:
+      MP_MAX_MESSAGES: 5000
+      MP_DATABASE: /data/mailpit.db
+    volumes:
+      - mailpitdata:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 128m
+    cpus: 0.25
+    pids_limit: 64
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    depends_on:
+      - web
+      - api
+      - mailpit
+
+volumes:
+  pgdata:
+  redisdata:
+  garagedata:
+  garagemeta:
+  garagecreds:
+  mailpitdata:

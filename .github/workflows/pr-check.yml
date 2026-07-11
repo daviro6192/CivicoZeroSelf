@@ -1,0 +1,27 @@
+name: PR Check
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  check:
+    name: Lint, Type-check & Format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @civicozero/api exec prisma generate --config prisma/prisma.config.ts
+      - run: pnpm lint
+      - run: pnpm -r exec tsc --noEmit
+      - run: pnpm exec prettier --check .

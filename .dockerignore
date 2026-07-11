@@ -1,0 +1,15 @@
+node_modules
+.next
+dist
+.turbo
+*.tsbuildinfo
+.git
+.github
+.claude
+.env*
+*.md
+!README.md
+coverage
+playwright-report
+test-results
+.sanity

@@ -1,0 +1,3 @@
+firstName,lastName,email,phone,codiceFiscale,unitNumber,titolo
+Anna,Neri,anna.neri@example.com,+39 340 1234567,NRANNA90C41F205Z,1B,proprietario
+Marco,Blu,marco.blu@example.com,+39 345 9876543,,1B,inquilino

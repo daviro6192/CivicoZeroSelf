@@ -1,0 +1,295 @@
+model Building {
+  id                   String      @id @default(uuid()) @db.Uuid
+  name                 String
+  address              String
+  city                 String
+  cap                  String      @db.VarChar(5)
+  province             String?     @db.VarChar(2)
+  country              String      @default("IT") @db.VarChar(2)
+  cf                   String? // encrypted
+  iban                 String? // encrypted
+  floors               Int
+  unitsCount           Int         @map("units_count")
+  elevator             Boolean     @default(false)
+  heating              HeatingType
+  yearBuilt            Int?        @map("year_built")
+  fiscalYearStartMonth Int         @default(1) @map("fiscal_year_start_month")
+  lateInterestRate     Decimal?    @map("late_interest_rate") @db.Decimal(5, 2)
+  balance              Decimal     @default(0) @db.Decimal(12, 2)
+  reserveFund          Decimal     @default(0) @map("reserve_fund") @db.Decimal(12, 2)
+  delinquencyTotal     Decimal     @default(0) @map("delinquency_total") @db.Decimal(12, 2)
+  isActive             Boolean     @default(true) @map("is_active")
+  qrTokenVersion       Int         @default(0) @map("qr_token_version")
+
+  revisoreObbligatorio     Boolean   @default(false) @map("revisore_obbligatorio")
+  cciaaDepositDate         DateTime? @map("cciaa_deposit_date") @db.Date
+  cciaaDepositOutcome      String?   @map("cciaa_deposit_outcome")
+  dedicatedAccountVerified Boolean   @default(false) @map("dedicated_account_verified")
+
+  studioId String @map("studio_id") @db.Uuid
+  studio   Studio @relation(fields: [studioId], references: [id])
+
+  units          Unit[]
+  invoices       Invoice[]
+  transactions   Transaction[]
+  documents      Document[]
+  tickets        Ticket[]
+  maintenances   Maintenance[]
+  assemblies     Assembly[]
+  communications Communication[]
+  balanceSheets  BalanceSheet[]
+  rates          Rate[]
+  creditNotes    CreditNote[]
+  annualReports  AnnualReport[]
+  delinquencies  Delinquency[]
+  suppliers      Supplier[]              @relation("BuildingSuppliers")
+  accessRequests BuildingAccessRequest[]
+  accounts         Account[]
+  journalEntries   JournalEntry[]
+  bankMovements    BankMovement[]
+  withholdingDebts WithholdingDebt[]
+  budgets          Budget[]
+  f24Models        F24Model[]
+  cuCertifications CuCertification[]
+  buildingWorks    BuildingWork[]
+  commonProperties CommonProperty[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([studioId])
+  @@index([city])
+  @@map("buildings")
+}
+
+model Unit {
+  id                 String   @id @default(uuid()) @db.Uuid
+  buildingId         String   @map("building_id") @db.Uuid
+  building           Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  floor              Int
+  number             String
+  type               UnitType
+  sqm                Decimal  @db.Decimal(8, 2)
+  millesimi          Decimal  @db.Decimal(8, 4)
+  foglio             String?
+  particella         String?
+  subalterno         String?
+  categoriaCatastale String?  @map("categoria_catastale")
+  renditaCatastale   Decimal? @map("rendita_catastale") @db.Decimal(10, 2)
+  occupantsCount     Int?     @map("occupants_count")
+
+  unitCondomini    UnitCondomino[]
+  rates            Rate[]
+  creditNotes      CreditNote[]
+  ownershipHistory UnitOwnershipHistory[]
+  workPayments     BuildingWorkPayment[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([buildingId, number])
+  @@index([buildingId])
+  @@map("units")
+}
+
+model UnitCondomino {
+  id          String    @id @default(uuid()) @db.Uuid
+  unitId      String    @map("unit_id") @db.Uuid
+  unit        Unit      @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  condominoId String    @map("condomino_id") @db.Uuid
+  condomino   Condomino @relation(fields: [condominoId], references: [id], onDelete: Cascade)
+  titolo      Titolo
+  isMain      Boolean   @default(false) @map("is_main")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([unitId, condominoId])
+  @@index([unitId])
+  @@index([condominoId])
+  @@map("unit_condomini")
+}
+
+model UnitOwnershipHistory {
+  id             String   @id @default(uuid()) @db.Uuid
+  unitId         String   @map("unit_id") @db.Uuid
+  unit           Unit     @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  oldCondominoId String?  @map("old_condomino_id") @db.Uuid
+  newCondominoId String   @map("new_condomino_id") @db.Uuid
+  transferDate   DateTime @map("transfer_date") @db.Date
+  performedBy    String   @map("performed_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@index([unitId])
+  @@index([transferDate])
+  @@map("unit_ownership_history")
+}
+
+model Condomino {
+  id            String        @id @default(uuid()) @db.Uuid
+  userId        String        @map("user_id") @db.Uuid
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  phone         String? // encrypted
+  codiceFiscale String?       @map("codice_fiscale") // encrypted
+  dateOfBirth   String?       @map("date_of_birth") // encrypted
+  placeOfBirth  String?       @map("place_of_birth") // encrypted
+  residenza     String? // encrypted
+  isActive      Boolean       @default(true) @map("is_active")
+  sharingMethod SharingMethod @default(email) @map("sharing_method")
+
+  buildingId String @map("building_id") @db.Uuid
+
+  unitCondomini           UnitCondomino[]
+  transactions            Transaction[]            @relation("condominoTransactions")
+  delinquencies           Delinquency[]
+  assemblyParticipants    AssemblyParticipant[]
+  communicationRecipients CommunicationRecipient[]
+  tickets                 Ticket[]
+  documents               Document[]
+  accessRequest           BuildingAccessRequest?
+  ibans                   CondominoIban[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([userId, buildingId])
+  @@index([buildingId])
+  @@index([userId])
+  @@map("condomini")
+}
+
+model CondominoIban {
+  id          String    @id @default(uuid()) @db.Uuid
+  condominoId String    @map("condomino_id") @db.Uuid
+  condomino   Condomino @relation(fields: [condominoId], references: [id], onDelete: Cascade)
+  iban        String // encrypted
+  label       String?
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@index([condominoId])
+  @@map("condomino_ibans")
+}
+
+model Supplier {
+  id                       String           @id @default(uuid()) @db.Uuid
+  company                  String
+  contact                  String
+  email                    String
+  phone                    String
+  piva                     String
+  iban                     String? // encrypted
+  address                  String?
+  category                 SupplierCategory
+
+  codiceFiscale             String? @map("codice_fiscale") // encrypted
+  regimeFiscale             String? @map("regime_fiscale")
+  ritenutaType              Int     @default(0) @map("ritenuta_type")
+  codiceDestinatario        String? @map("codice_destinatario")
+  pec                       String?
+  defaultExpenseAccountCode String? @map("default_expense_account_code")
+  rating                   Decimal?         @db.Decimal(3, 2)
+  ratingsCount             Int              @default(0) @map("ratings_count")
+  lastRatingNotificationAt DateTime?        @map("last_rating_notification_at")
+  jobsCompleted            Int              @default(0) @map("jobs_completed")
+  isActive                 Boolean          @default(true) @map("is_active")
+
+  studioId String @map("studio_id") @db.Uuid
+  studio   Studio @relation(fields: [studioId], references: [id])
+
+  userId String? @map("user_id") @db.Uuid
+  user   User?   @relation(fields: [userId], references: [id])
+
+  maintenances        Maintenance[]
+  invoices            Invoice[]
+  transactions        Transaction[]         @relation("supplierTransactions")
+  balanceSheetLines   BalanceSheetLine[]    @relation("supplierBalanceLines")
+  buildings           Building[]            @relation("BuildingSuppliers")
+  ratings             SupplierRating[]
+  assignedTickets     Ticket[]              @relation("ticketAssignee")
+  createdFromRequests SupplierLinkRequest[] @relation("LinkRequestCreated")
+  withholdingDebts    WithholdingDebt[]
+  cuCertifications    CuCertification[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([studioId, userId])
+  @@index([studioId])
+  @@index([userId])
+  @@map("suppliers")
+}
+
+model SupplierLinkRequest {
+  id           String             @id @default(uuid()) @db.Uuid
+  fromStudioId String             @map("from_studio_id") @db.Uuid
+  toUserId     String             @map("to_user_id") @db.Uuid
+  company      String
+  contact      String
+  email        String
+  phone        String
+  piva         String
+  iban         String?
+  address      String?
+  category     SupplierCategory
+  buildingIds  String[]           @map("building_ids") @db.Uuid
+  status       SupplierLinkStatus @default(pending)
+  requestedAt  DateTime           @default(now()) @map("requested_at")
+  respondedAt  DateTime?          @map("responded_at")
+  expiresAt    DateTime           @map("expires_at")
+
+  createdSupplierId String?   @unique @map("created_supplier_id") @db.Uuid
+  createdSupplier   Supplier? @relation("LinkRequestCreated", fields: [createdSupplierId], references: [id])
+
+  fromStudio Studio @relation(fields: [fromStudioId], references: [id])
+  toUser     User   @relation(fields: [toUserId], references: [id])
+
+  @@index([toUserId, status])
+  @@index([fromStudioId])
+  @@map("supplier_link_requests")
+}
+
+model SupplierRating {
+  id         String   @id @default(uuid()) @db.Uuid
+  supplierId String   @map("supplier_id") @db.Uuid
+  supplier   Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  userId     String   @map("user_id") @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  score      Int
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([supplierId, userId])
+  @@index([supplierId])
+  @@index([userId])
+  @@map("supplier_ratings")
+}
+
+model BuildingAccessRequest {
+  id                 String                      @id @default(uuid()) @db.Uuid
+  buildingId         String                      @map("building_id") @db.Uuid
+  building           Building                    @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  status             BuildingAccessRequestStatus @default(pending)
+  firstName          String                      @map("first_name")
+  lastName           String                      @map("last_name")
+  email              String
+  phone              String? // encrypted
+  codiceFiscale      String?                     @map("codice_fiscale") // encrypted
+  unitLabel          String?                     @map("unit_label")
+  notes              String?
+  processedAt        DateTime?                   @map("processed_at")
+  processedById      String?                     @map("processed_by_id") @db.Uuid
+  processedBy        User?                       @relation("accessRequestProcessor", fields: [processedById], references: [id])
+  rejectionReason    String?                     @map("rejection_reason")
+  createdCondominoId String?                     @unique @map("created_condomino_id") @db.Uuid
+  createdCondomino   Condomino?                  @relation(fields: [createdCondominoId], references: [id], onDelete: SetNull)
+  ipAddress          String?                     @map("ip_address")
+  pendingIbans       Json?                       @map("pending_ibans")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([buildingId, status])
+  @@index([buildingId, email])
+  @@index([createdAt])
+  @@map("building_access_requests")
+}

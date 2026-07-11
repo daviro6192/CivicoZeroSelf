@@ -1,0 +1,2 @@
+pnpm lint-staged
+pnpm --filter @civicozero/api exec tsc --noEmit

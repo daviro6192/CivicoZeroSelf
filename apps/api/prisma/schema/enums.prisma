@@ -1,0 +1,376 @@
+enum Role {
+  admin
+  staff
+  condomino
+  supplier
+  superuser
+}
+
+enum PlanPeriod {
+  month
+  year
+}
+
+enum SubscriptionStatus {
+  active
+  past_due
+  canceled
+  trialing
+}
+
+enum PaymentStatus {
+  paid
+  failed
+  refunded
+}
+
+enum HeatingType {
+  centralizzato
+  autonomo
+}
+
+enum SharingMethod {
+  email
+  cartaceo
+}
+
+enum UnitType {
+  appartamento
+  unita_indipendente
+  ufficio
+  negozio
+  magazzino
+  box_auto
+  cantina
+}
+
+enum Titolo {
+  proprietario
+  comproprietario
+  nudo_proprietario
+  usufruttuario
+  affittuario
+  comodatario
+}
+
+enum TransactionType {
+  entrata
+  uscita
+}
+
+enum TransactionSource {
+  supplier
+  building
+  third_party
+  studio
+}
+
+enum Quarter {
+  Q1
+  Q2
+  Q3
+  Q4
+}
+
+enum InvoiceStatus {
+  unpaid
+  paid
+  overdue
+  cancelled
+}
+
+enum InvoiceState {
+  suspended
+  duplicate
+  acquired
+}
+
+enum F24State {
+  to_download
+  downloaded
+  paid
+}
+
+enum RateStatus {
+  paid
+  unpaid
+  partially_paid
+  due_soon
+}
+
+enum BalanceSheetType {
+  consuntivo
+  preventivo
+}
+
+enum CreditNoteType {
+  refund
+  adjustment
+  correction
+}
+
+enum AnnualReportStatus {
+  draft
+  approved
+}
+
+enum AccountType {
+  asset
+  liability
+  equity
+  income
+  expense
+}
+
+enum JournalSourceType {
+  manual
+  rate
+  credit_note
+  reconciliation
+  opening
+}
+
+enum DocumentCategory {
+  regolamento
+  bilancio
+  verbale
+  contratto
+  certificazione
+  assicurazione
+  estratto_conto
+  convocazione
+  nomina
+  ticket
+  sicurezza
+  altro
+}
+
+enum TicketCategory {
+  disturbo
+  intervento
+  strutturale
+  documenti
+}
+
+enum TicketStatus {
+  aperto
+  in_lavorazione
+  risolto
+}
+
+enum TicketPriority {
+  alta
+  media
+  bassa
+}
+
+enum MaintenanceStatus {
+  in_attesa
+  programmata
+  in_corso
+  completato
+}
+
+enum MaintenancePriority {
+  alta
+  media
+  bassa
+}
+
+enum MaintenanceCategory {
+  idraulica
+  elettrica
+  edilizia
+  pulizie
+  ascensore
+  giardinaggio
+  elettricita
+  gas
+  acqua
+  internet
+  telefono
+  altro
+}
+
+enum MaintenanceKind {
+  intervento
+  fornitura
+}
+
+enum SupplierCategory {
+  idraulica
+  elettricista
+  pulizie
+  ascensori
+  giardinaggio
+  edilizia
+  altro
+}
+
+enum SupplierLinkStatus {
+  pending
+  accepted
+  rejected
+  expired
+}
+
+enum AssemblyType {
+  ordinaria
+  straordinaria
+}
+
+enum AssemblyStatus {
+  bozza
+  convocata
+  in_corso
+  conclusa
+  annullata
+  deserta
+}
+
+enum AssemblyAttachmentKind {
+  pre
+  post
+  verbale_firmato
+  altro
+}
+
+enum MaintenanceAttachmentType {
+  preventivo
+  rapporto
+  foto
+  certificato
+  fattura
+  ricevuta
+  altro
+}
+
+enum ConvocationType {
+  first
+  second
+}
+
+enum RsvpStatus {
+  confirmed
+  declined
+  maybe
+  no_response
+}
+
+enum CommunicationStatus {
+  draft
+  approved
+  queued
+  sent
+  cancelled
+}
+
+enum RecipientStatus {
+  pending
+  sent
+  failed
+}
+
+enum NotificationType {
+  ticket
+  rate
+  assembly
+  document
+  payment
+  delinquency
+  communication
+  maintenance
+  building_access_request
+}
+
+enum BuildingAccessRequestStatus {
+  pending
+  approved
+  rejected
+}
+
+enum DelinquencyStatus {
+  due_soon
+  delinquent
+  critical
+}
+
+enum AgendaItemType {
+  rate
+  delinquency
+  ticket
+  assembly
+  maintenance
+  document
+  communication
+  invoice
+}
+
+enum AgendaItemStatus {
+  pending
+  in_progress
+  scheduled
+}
+
+enum AgendaItemPriority {
+  alta
+  media
+  bassa
+}
+
+enum EmailJobStatus {
+  queued
+  processing
+  sent
+  failed
+  dead
+}
+
+enum EmailSuppressionReason {
+  unsubscribe
+  manual
+  hard_failure
+}
+
+enum ConsentType {
+  privacy_policy
+  terms_of_service
+  marketing_email
+  analytics
+  data_processing
+}
+
+enum ConsentAction {
+  granted
+  revoked
+}
+
+enum PolicyType {
+  privacy
+  terms
+  cookie
+}
+
+enum DataAccessAction {
+  read
+  write
+  delete
+  export
+  business_action
+}
+
+enum LegalDocumentType {
+  privacy_policy
+  terms_of_service
+  cookie_policy
+}
+
+enum AiOperationType {
+  document_analysis
+  bank_parsing
+  balance_summary
+  preventivo_summary
+  bulk_import
+  balance_import
+  entity_extraction
+}

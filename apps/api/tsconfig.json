@@ -1,0 +1,18 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "module": "CommonJS",
+    "moduleResolution": "node",
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "strictPropertyInitialization": false,
+    "jsx": "react",
+    "paths": {
+      "@civicozero/shared": ["../../packages/shared/src"],
+      "@civicozero/shared/*": ["../../packages/shared/src/*"]
+    }
+  },
+  "include": ["src/**/*", "prisma/prisma.config.ts", "prisma.config.ts"],
+  "exclude": ["prisma/seed.ts", "test/**/*"]
+}

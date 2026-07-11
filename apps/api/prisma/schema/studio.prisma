@@ -1,0 +1,190 @@
+model Plan {
+  id              String     @id @default(uuid()) @db.Uuid
+  name            String     @unique
+  price           Decimal    @db.Decimal(10, 2)
+  period          PlanPeriod
+  isPublic        Boolean    @default(false) @map("is_public")
+  isDefault       Boolean    @default(false) @map("is_default")
+  stripeProductId String?    @unique @map("stripe_product_id")
+  stripePriceId   String?    @unique @map("stripe_price_id")
+
+  maxBuildings              Int     @default(5) @map("max_buildings")
+  maxSessions               Int     @default(3) @map("max_sessions")
+  maxStaff                  Int     @default(2) @map("max_staff")
+  maxStorageMb              Int     @default(500) @map("max_storage_mb")
+  maxCondomini              Int     @default(9999) @map("max_condomini")
+  maxUnits                  Int     @default(9999) @map("max_units")
+  maxAssembliesPerYear      Int     @default(9999) @map("max_assemblies_per_year")
+  maxMaintenancesPerMonth   Int     @default(9999) @map("max_maintenances_per_month")
+  maxSuppliers              Int     @default(9999) @map("max_suppliers")
+  maxCommunicationsPerMonth Int     @default(9999) @map("max_communications_per_month")
+  maxTemplates              Int     @default(9999) @map("max_templates")
+  moduleFinance             Boolean @default(false) @map("module_finance")
+  moduleDelinquency         Boolean @default(false) @map("module_delinquency")
+  moduleAssemblies          Boolean @default(false) @map("module_assemblies")
+  moduleAi                  Boolean @default(false) @map("module_ai")
+  moduleCommunications      Boolean @default(false) @map("module_communications")
+  moduleTicketing           Boolean @default(false) @map("module_ticketing")
+  moduleSmtpCustom          Boolean @default(false) @map("module_smtp_custom")
+  aiDocumentAnalysis        Int     @default(0) @map("ai_document_analysis")
+  aiBankParsing             Int     @default(0) @map("ai_bank_parsing")
+  aiBalanceSummary          Int     @default(0) @map("ai_balance_summary")
+  aiPreventivoSummary       Int     @default(0) @map("ai_preventivo_summary")
+  aiBulkImport              Int     @default(0) @map("ai_bulk_import")
+  aiBalanceImport           Int     @default(0) @map("ai_balance_import")
+  aiEntityExtraction        Int     @default(0) @map("ai_entity_extraction")
+
+  studios       Studio[]
+  subscriptions Subscription[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("plans")
+}
+
+model Studio {
+  id             String  @id @default(uuid()) @db.Uuid
+  name           String
+  city           String?
+  address        String?
+  phone          String?
+  email          String?
+  piva           String? @map("piva")
+  codiceFiscale  String? @map("codice_fiscale")
+  pec            String?
+  website        String?
+  brandingConfig Json?   @map("branding_config")
+
+  delinquencyReminderDays   Int @default(7) @map("delinquency_reminder_days")
+  ticketResponseTimeoutDays Int @default(2) @map("ticket_response_timeout_days")
+
+  planId String @map("plan_id") @db.Uuid
+  plan   Plan   @relation(fields: [planId], references: [id])
+
+  users                User[]
+  buildings            Building[]
+  suppliers            Supplier[]
+  supplierLinkRequests SupplierLinkRequest[]
+  subscriptions        Subscription[]
+  smtpConfigs          SmtpConfig[]
+  emailTemplates       EmailTemplate[]
+  emailJobs            EmailJob[]
+  aiUsages             AiUsage[]
+  aiJobs               AiJob[]
+  activityLogs         AdminActivityLog[]
+  aiQuotaOverrides     AiQuotaOverride[]
+  bankMovements        BankMovement[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("studios")
+}
+
+model Subscription {
+  id                   String             @id @default(uuid()) @db.Uuid
+  studioId             String             @map("studio_id") @db.Uuid
+  studio               Studio             @relation(fields: [studioId], references: [id])
+  planId               String             @map("plan_id") @db.Uuid
+  plan                 Plan               @relation(fields: [planId], references: [id])
+  status               SubscriptionStatus @default(active)
+  stripeSubscriptionId String?            @unique @map("stripe_subscription_id")
+  currentPeriodStart   DateTime           @map("current_period_start")
+  currentPeriodEnd     DateTime           @map("current_period_end")
+  cancelAt             DateTime?          @map("cancel_at")
+  canceledAt           DateTime?          @map("canceled_at")
+  inGracePeriod        Boolean            @default(false) @map("in_grace_period")
+
+  payments Payment[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([studioId])
+  @@map("subscriptions")
+}
+
+model Payment {
+  id              String        @id @default(uuid()) @db.Uuid
+  subscriptionId  String        @map("subscription_id") @db.Uuid
+  subscription    Subscription  @relation(fields: [subscriptionId], references: [id])
+  amount          Int // in cents
+  currency        String        @default("eur")
+  status          PaymentStatus
+  stripeInvoiceId String?       @unique @map("stripe_invoice_id")
+  paidAt          DateTime?     @map("paid_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([subscriptionId])
+  @@map("payments")
+}
+
+model SmtpConfig {
+  id           String  @id @default(uuid()) @db.Uuid
+  smtpHost     String? @map("smtp_host")
+  smtpPort     Int?    @map("smtp_port")
+  smtpUser     String? @map("smtp_user")
+  smtpPassword String? @map("smtp_password") // encrypted
+  senderEmail  String? @map("sender_email")
+  senderName   String? @map("sender_name")
+  useTls       Boolean @default(true) @map("use_tls")
+
+  studioId String @unique @map("studio_id") @db.Uuid
+  studio   Studio @relation(fields: [studioId], references: [id])
+
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("smtp_configs")
+}
+
+model EmailTemplate {
+  id        String   @id @default(uuid()) @db.Uuid
+  slug      String
+  subject   String
+  body      String
+  variables String[]
+
+  studioId String @map("studio_id") @db.Uuid
+  studio   Studio @relation(fields: [studioId], references: [id])
+
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([studioId, slug])
+  @@map("email_templates")
+}
+
+model EmailJob {
+  id              String         @id @default(uuid()) @db.Uuid
+  recipientEmail  String         @map("recipient_email")
+  templateSlug    String         @map("template_slug")
+  payload         Json?
+  status          EmailJobStatus @default(queued)
+  attempts        Int            @default(0)
+  lastError       String?        @map("last_error")
+  sentAt          DateTime?      @map("sent_at")
+  entityType      String?        @map("entity_type")
+  entityId        String?        @map("entity_id") @db.Uuid
+  recipientUserId String?        @map("recipient_user_id") @db.Uuid
+
+  studioId String? @map("studio_id") @db.Uuid
+  studio   Studio? @relation(fields: [studioId], references: [id])
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([status])
+  @@index([studioId])
+  @@index([entityType, entityId])
+  @@map("email_jobs")
+}
+
+model EmailSuppression {
+  id        String                 @id @default(uuid()) @db.Uuid
+  email     String                 @unique
+  reason    EmailSuppressionReason
+  notes     String?
+  createdAt DateTime               @default(now()) @map("created_at")
+
+  @@map("email_suppressions")
+}

@@ -1,0 +1,23 @@
+node_modules/
+dist/
+.next/
+.env
+.env.*
+!.env.example
+!.env.test
+.claude/
+CLAUDE.md
+claude.md
+*.log
+*.tsbuildinfo
+.DS_Store
+coverage/
+.turbo/
+.pnpm-debug.log
+
+# e2e tests
+apps/web/e2e/.auth/
+apps/web/test-results/
+apps/web/playwright-report/
+apps/web/playwright/.cache/
+apps/api/.env.test.local

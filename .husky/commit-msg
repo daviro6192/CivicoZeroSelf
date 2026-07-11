@@ -1,0 +1,9 @@
+msg=$(cat "$1")
+if ! echo "$msg" | grep -qE '^(feat|bugfix|hotfix|chore|refactor)\(#[0-9]+\): [a-z0-9]'; then
+  echo "error: commit message must match format: type(#issue): message (lowercase)"
+  echo "allowed types: feat, bugfix, hotfix, chore, refactor"
+  echo "example: feat(#35): add shared dto and decorators"
+  echo ""
+  echo "got: $msg"
+  exit 1
+fi

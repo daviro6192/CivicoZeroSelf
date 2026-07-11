@@ -1,0 +1,2 @@
+ALTER TABLE "buildings" ADD COLUMN "province" VARCHAR(2);
+ALTER TABLE "buildings" ADD COLUMN "country" VARCHAR(2) NOT NULL DEFAULT 'IT';

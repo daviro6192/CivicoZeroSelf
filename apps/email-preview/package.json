@@ -1,0 +1,14 @@
+{
+  "name": "@civicozero/email-preview",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": {
+    "dev": "email dev --dir ./emails --port 3002",
+    "dev:source": "email dev --dir ../api/src/email/templates --port 3002"
+  },
+  "dependencies": {
+    "react-email": "3.0.6",
+    "@react-email/components": "^1.0.12",
+    "react": "^19.0.0"
+  }
+}

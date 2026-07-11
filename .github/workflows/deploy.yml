@@ -1,0 +1,55 @@
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main, develop]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    name: Deploy to ${{ (github.event.workflow_run.head_branch || github.ref_name) == 'main' && 'production' || 'staging' }}
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+
+    environment:
+      name: ${{ (github.event.workflow_run.head_branch || github.ref_name) == 'main' && 'production' || 'staging' }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set deploy vars
+        id: vars
+        run: |
+          SHA="${{ github.event.workflow_run.head_sha || github.sha }}"
+          SHORT_SHA="${SHA:0:7}"
+          BRANCH="${{ github.event.workflow_run.head_branch || github.ref_name }}"
+
+          if [ "${BRANCH}" = "main" ]; then
+            echo "host=${{ secrets.PROD_VPS_HOST }}" >> "$GITHUB_OUTPUT"
+            echo "user=${{ secrets.PROD_VPS_USER }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "host=${{ secrets.STAGING_VPS_HOST }}" >> "$GITHUB_OUTPUT"
+            echo "user=${{ secrets.STAGING_VPS_USER }}" >> "$GITHUB_OUTPUT"
+          fi
+
+          echo "sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ steps.vars.outputs.host }}
+          username: ${{ steps.vars.outputs.user }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          port: ${{ secrets.SSH_PORT }}
+          script: |
+            set -e
+            cd /opt/civicozero
+            # persiste la versione in .env cosi resta anche dopo un riavvio del VPS
+            sed -i "s/^DEPLOY_SHA=.*/DEPLOY_SHA=${{ steps.vars.outputs.sha }}/" .env
+            docker compose -f docker-compose.prod.yml pull api web sanity
+            # applica le migrazioni col nuovo client prisma prima di avviare l'app (abort se fallisce)
+            docker compose -f docker-compose.prod.yml run --rm --no-deps --entrypoint sh api -c "node_modules/.bin/prisma migrate deploy --config prisma/prisma.config.ts"
+            docker compose -f docker-compose.prod.yml up -d api web sanity
+            docker image prune -f

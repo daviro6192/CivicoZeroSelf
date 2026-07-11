@@ -1,0 +1,47 @@
+import type { CreditNoteResponseDto } from '@civicozero/shared/dto/finance';
+
+export const creditNotes: CreditNoteResponseDto[] = [
+  {
+    id: 'cn1',
+    amount: 150.0,
+    description: 'Conguaglio spese riscaldamento 2025',
+    unitId: '20',
+    unitNumber: 'Giuseppe Rossi',
+    type: 'refund',
+    rateId: 'r1',
+    buildingId: 'b1',
+    createdAt: '2026-02-15T10:00:00Z',
+  },
+  {
+    id: 'cn2',
+    amount: 85.5,
+    description: 'Rettifica errato addebito pulizie scale dicembre',
+    unitId: '21',
+    unitNumber: 'Maria Esposito',
+    type: 'adjustment',
+    buildingId: 'b1',
+    createdAt: '2026-03-01T14:30:00Z',
+  },
+  {
+    id: 'cn3',
+    amount: 200.0,
+    description: 'Correzione calcolo millesimi primo trimestre',
+    unitId: '22',
+    unitNumber: 'Antonio Ferrari',
+    type: 'correction',
+    rateId: 'r5',
+    buildingId: 'b1',
+    createdAt: '2026-03-10T09:15:00Z',
+  },
+  {
+    id: 'cn4',
+    amount: 45.0,
+    description: 'Rimborso quota ascensore piano terra',
+    unitId: '25',
+    unitNumber: 'Anna Mancini',
+    type: 'refund',
+    rateId: 'r8',
+    buildingId: 'b2',
+    createdAt: '2026-03-18T11:00:00Z',
+  },
+];

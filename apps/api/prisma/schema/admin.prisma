@@ -1,0 +1,17 @@
+model AdminActivityLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  studioId   String?  @map("studio_id") @db.Uuid
+  studio     Studio?  @relation(fields: [studioId], references: [id])
+  actorId    String?  @map("actor_id") @db.Uuid
+  actor      User?    @relation(fields: [actorId], references: [id])
+  actorLabel String   @map("actor_label")
+  action     String
+  target     String
+  type       String   @default("info")
+  metadata   Json?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@index([studioId])
+  @@map("admin_activity_logs")
+}
